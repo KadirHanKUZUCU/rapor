@@ -32,6 +32,10 @@ Chart.defaults.borderColor = "rgba(148, 163, 184, 0.12)";
 
 const state = {
   data: null,
+  rakipData: null,
+  activeTab: "excel",
+  highlightDiff: true,
+  seferFilter: "",
   selectedRouteId: "all",
   trendMode: "line",
   charts: {
@@ -53,14 +57,21 @@ function showToast(msg, isError = false) {
 
 async function fetchReport() {
   try {
-    const res = await fetch("/api/report");
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
+    const [repRes, rakipRes] = await Promise.all([
+      fetch("/api/report"),
+      fetch("/api/rakip-analiz"),
+    ]);
+    if (!repRes.ok) {
+      const err = await repRes.json().catch(() => ({}));
       throw new Error(err.detail || "Rapor verisi alınamadı");
     }
-    state.data = await res.json();
+    state.data = await repRes.json();
+    if (rakipRes.ok) {
+      state.rakipData = await rakipRes.json();
+    }
     state.selectedRouteId = "all";
     renderAll();
+    renderRakipAnalizExcel();
   } catch (err) {
     showToast(`Hata: ${err.message}`, true);
   }
@@ -75,9 +86,14 @@ async function uploadExcelFile(file) {
     const payload = await res.json();
     if (!res.ok) throw new Error(payload.detail || "Yükleme başarısız");
     state.data = payload;
+    const rakipRes = await fetch("/api/rakip-analiz");
+    if (rakipRes.ok) {
+      state.rakipData = await rakipRes.json();
+    }
     state.selectedRouteId = "all";
     renderAll();
-    showToast(`✓ "${file.name}" başarıyla analiz edildi!`);
+    renderRakipAnalizExcel();
+    showToast(`✓ "${file.name}" analiz edildi ve Rakip Analiz güncellendi!`);
   } catch (err) {
     showToast(`Hata: ${err.message}`, true);
   }
@@ -738,6 +754,288 @@ function copyMatrixTSV() {
     showToast("✓ 12 Aylık matris panoya kopyalandı — doğrudan Excel'e yapıştırabilirsiniz!");
   });
 }
+
+// =========================================================================
+// RAKİP ANALİZ — BİREBİR EXCEL ÇIKTISI RENDERER
+// =========================================================================
+function buildExcelTopBlockTable(block) {
+  const hl = state.highlightDiff;
+  const firmHeaders = block.firms.map((f) => `<th>${f.name}</th>`).join("");
+
+  const cellHtml = (val, oldVal) => {
+    const changed = val !== oldVal;
+    const delta = val - oldVal;
+    const cls = hl && changed ? "xl-changed" : "";
+    const deltaTag =
+      hl && changed
+        ? `<span class="xl-cell-delta">${delta > 0 ? "+" : ""}${fmt.format(delta)}</span>`
+        : "";
+    return `<td class="mono ${cls}">${fmt.format(val)}${deltaTag}</td>`;
+  };
+
+  const gidisCells = block.firms.map((f) => cellHtml(f.gidis, f.old_gidis)).join("");
+  const gelisCells = block.firms.map((f) => cellHtml(f.gelis, f.old_gelis)).join("");
+  const topCells = block.firms.map((f) => cellHtml(f.toplam, f.old_toplam)).join("");
+
+  return `
+    <div class="xl-block-box">
+      <div class="xl-table-wrap" style="border:none;border-radius:0;">
+        <table class="xl-table">
+          <thead>
+            <tr>
+              <th class="xl-route-col" rowspan="4">${block.label}</th>
+              <th class="center">Yön</th>
+              ${firmHeaders}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="left"><strong>Gidiş</strong></td>
+              ${gidisCells}
+            </tr>
+            <tr>
+              <td class="left"><strong>Geliş</strong></td>
+              ${gelisCells}
+            </tr>
+            <tr class="xl-total">
+              <td class="left">Toplam</td>
+              ${topCells}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderRakipAnalizExcel() {
+  const rd = state.rakipData;
+  if (!rd) return;
+  const { meta } = rd;
+
+  // 1. Senkronizasyon özet bandı
+  const sign = (v) => (v > 0 ? `+${fmt.format(v)}` : fmt.format(v));
+  document.getElementById("syncBanner").innerHTML = `
+    <div class="sync-stat highlight">
+      <div class="sync-stat-lbl">Tilos Travel (12 Ay)</div>
+      <div class="sync-stat-val mono">${fmt.format(meta.new_tilos_total)} <span class="delta-badge">${sign(meta.tilos_delta)}</span></div>
+      <div class="sync-stat-sub">Eski Rakip Analiz: ${fmt.format(meta.old_tilos_total)}</div>
+    </div>
+    <div class="sync-stat highlight">
+      <div class="sync-stat-lbl">Genel Toplam Yolcu</div>
+      <div class="sync-stat-val mono">${fmt.format(meta.new_grand_total)} <span class="delta-badge">${sign(meta.grand_delta)}</span></div>
+      <div class="sync-stat-sub">Eski: ${fmt.format(meta.old_grand_total)} • 31. Gün dahil</div>
+    </div>
+    <div class="sync-stat">
+      <div class="sync-stat-lbl">Güncellenen Üst Özet Hücresi</div>
+      <div class="sync-stat-val mono">${meta.diff_count} hücre</div>
+      <div class="sync-stat-sub">Çeşme–Sakız Gidiş (M9) & Toplam (M11)</div>
+    </div>
+    <div class="sync-stat">
+      <div class="sync-stat-lbl">Korunan Diğer Sekmeler</div>
+      <div class="sync-stat-val mono">${meta.preserved_sheets.length} / ${meta.preserved_sheets.length + 1} sekme</div>
+      <div class="sync-stat-sub">Yalnızca "Rakip Analiz" yenilendi</div>
+    </div>`;
+
+  // 2. Excel sekme şeridi
+  const allSheets = [
+    ...meta.preserved_sheets.slice(0, 4),
+    meta.sheet_name,
+    ...meta.preserved_sheets.slice(4),
+  ];
+  document.getElementById("excelSheetTabs").innerHTML = allSheets
+    .map(
+      (s) =>
+        `<span class="xl-sheet-tab ${s === meta.sheet_name ? "active" : ""}">${s}</span>`
+    )
+    .join("");
+
+  // 3. A1 Başlık & Liman Notu
+  document.getElementById("xlTitleBar").textContent = meta.title;
+  document.getElementById("xlDisclaimer").textContent = meta.disclaimer;
+
+  // 4. Üst 5 Hat Özet Blokları (Birebir Excel yerleşimi: [Fethiye, Kuşadası], [Bodrum-Kos, Çeşme], [Bodrum-Leros])
+  const byId = Object.fromEntries(rd.top_blocks.map((b) => [b.id, b]));
+  document.getElementById("xlTopRow1").innerHTML =
+    buildExcelTopBlockTable(byId["fethiye-rodos"]) +
+    buildExcelTopBlockTable(byId["kusadasi-samos"]);
+  document.getElementById("xlTopRow2").innerHTML =
+    buildExcelTopBlockTable(byId["bodrum-kos"]) +
+    buildExcelTopBlockTable(byId["cesme-sakiz"]);
+  document.getElementById("xlTopRow3").innerHTML =
+    buildExcelTopBlockTable(byId["bodrum-leros"]);
+
+  // 5. Günlük Firma Toplamları (1..31. Gün + Toplam)
+  const dayHeaders = Array.from({ length: 31 }, (_, i) => `<th>${i + 1}. Gün</th>`).join("");
+  document.getElementById("xlDailyBlocks").innerHTML = rd.daily_blocks
+    .map((grp) => {
+      const rowsHtml = grp.rows
+        .map(
+          (r) => `
+          <tr class="${r.is_tilos ? "xl-tilos" : ""}">
+            <td class="left xl-sticky-left">${r.firm}</td>
+            ${r.days.map((v) => `<td class="mono">${v ? fmt.format(v) : "-"}</td>`).join("")}
+            <td class="mono xl-sticky-right">${fmt.format(r.total)}</td>
+          </tr>`
+        )
+        .join("");
+      return `
+        <div class="xl-daily-group">
+          <div class="xl-table-wrap">
+            <table class="xl-table xl-compact">
+              <thead>
+                <tr>
+                  <th class="left xl-sticky-left" style="background:#1f4e78;color:#fff;min-width:145px;">${grp.label}</th>
+                  ${dayHeaders}
+                  <th class="xl-sticky-right" style="background:#1f4e78;color:#fff;">Toplam</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  // 6. 12 Aylık Firma Bazında Toplam
+  const fRows = rd.firms_summary
+    .map(
+      (f) => `
+      <tr class="${f.is_tilos ? "xl-tilos" : ""}">
+        <td class="left">${f.name}</td>
+        <td class="mono">${fmt.format(f.gidis)}</td>
+        <td class="mono">${fmt.format(f.gelis)}</td>
+        <td class="mono"><strong>${fmt.format(f.toplam)}</strong></td>
+        <td class="mono">${fmtPct(f.share)}</td>
+      </tr>`
+    )
+    .join("");
+  document.getElementById("xlFirmsSummaryTable").innerHTML = `
+    <thead>
+      <tr>
+        <th class="left">Firma</th>
+        <th>Gidiş Toplam</th>
+        <th>Geliş Toplam</th>
+        <th>Genel Toplam</th>
+        <th>Pay %</th>
+      </tr>
+    </thead>
+    <tbody>${fRows}</tbody>`;
+
+  // 7. Genel Kıyas 2026 Yıllık
+  const kRows = rd.genel_kiyas
+    .map(
+      (k) => `
+      <tr class="${k.is_total ? "xl-total" : ""}">
+        <td class="left">${k.yon}</td>
+        <td class="mono">${fmt.format(k.tilos)}</td>
+        <td class="mono">${fmt.format(k.rakip)}</td>
+        <td class="mono">${fmt.format(k.fark)}</td>
+        <td class="mono"><strong>${fmtPct(k.tilos_share)}</strong></td>
+      </tr>`
+    )
+    .join("");
+  document.getElementById("xlGenelKiyasTable").innerHTML = `
+    <thead>
+      <tr>
+        <th class="left">Yön</th>
+        <th>Tilos Travel</th>
+        <th>Rakipler Toplamı</th>
+        <th>Fark (Tilos-Rakip)</th>
+        <th>Tilos Pay %</th>
+      </tr>
+    </thead>
+    <tbody>${kRows}</tbody>`;
+
+  // Değişiklik detay listesi
+  const diffItems = rd.diffs.length
+    ? rd.diffs
+        .map(
+          (d) =>
+            `<li><strong>${d.route} • ${d.firm} (${d.yon} — Hücre ${d.cell}):</strong> ${fmt.format(d.old)} → <strong>${fmt.format(d.new)}</strong> (${d.delta > 0 ? "+" : ""}${fmt.format(d.delta)})</li>`
+        )
+        .join("")
+    : "<li>Üst hat özetlerinde tüm değerler kaynakla birebir uyumlu.</li>";
+  document.getElementById("xlDiffDetails").innerHTML = `
+    <h4>✓ Eski Rakip Analiz → Yeni Veri Güncelleme Özeti</h4>
+    <ul>
+      ${diffItems}
+      <li><strong>31. Gün Sütunları (AF & AH):</strong> Eski dosyada eksik olan 31. gün verileri 12 aydan toplanarak eksiksiz eklendi.</li>
+      <li><strong>12 Aylık Firma Toplamı (Tilos Travel):</strong> ${fmt.format(meta.old_tilos_total)} → <strong>${fmt.format(meta.new_tilos_total)}</strong> (${sign(meta.tilos_delta)})</li>
+    </ul>`;
+
+  // 8. 61 Satırlık Sefer Karşılaştırma Tablosu
+  renderSeferTable();
+}
+
+function renderSeferTable() {
+  const rd = state.rakipData;
+  if (!rd) return;
+  const q = state.seferFilter.trim().toLowerCase();
+  const rows = rd.sefer_rows.filter(
+    (r) =>
+      !q ||
+      r.hat.toLowerCase().includes(q) ||
+      r.yon.toLowerCase().includes(q) ||
+      r.firma.toLowerCase().includes(q)
+  );
+  const dayHeaders = Array.from({ length: 31 }, (_, i) => `<th>${i + 1}. Gün</th>`).join("");
+  const body = rows
+    .map(
+      (r) => `
+      <tr class="${r.firma.toLowerCase().includes("tilos") ? "xl-tilos" : ""}">
+        <td class="left">${r.hat}</td>
+        <td class="center">${r.yon}</td>
+        <td class="left">${r.firma}</td>
+        ${r.days.map((v) => `<td class="mono">${v ? fmt.format(v) : "-"}</td>`).join("")}
+        <td class="mono xl-sticky-right">${fmt.format(r.total)}</td>
+      </tr>`
+    )
+    .join("");
+
+  document.getElementById("xlSeferTable").innerHTML = `
+    <thead>
+      <tr>
+        <th class="left">Hat</th>
+        <th class="center">Yön</th>
+        <th class="left">Firma</th>
+        ${dayHeaders}
+        <th class="xl-sticky-right" style="background:#1f4e78;color:#fff;">31 Gün Toplam</th>
+      </tr>
+    </thead>
+    <tbody>${body}</tbody>`;
+}
+
+// Ana sekme geçişleri
+document.querySelectorAll("#mainTabs .main-tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.tab;
+    state.activeTab = tab;
+    document.querySelectorAll("#mainTabs .main-tab").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("viewExcel").classList.toggle("hidden", tab !== "excel");
+    document.getElementById("viewDashboard").classList.toggle("hidden", tab !== "dashboard");
+    if (tab === "dashboard") {
+      // Gizli iken oluşan chart'ları yeniden ölç
+      setTimeout(() => {
+        Object.values(state.charts).forEach((ch) => ch && ch.resize());
+      }, 30);
+    }
+  });
+});
+
+document.getElementById("chkHighlightDiff").addEventListener("change", (e) => {
+  state.highlightDiff = e.target.checked;
+  renderRakipAnalizExcel();
+});
+
+document.getElementById("xlSeferSearch").addEventListener("input", (e) => {
+  state.seferFilter = e.target.value;
+  renderSeferTable();
+});
+
+document.getElementById("btnPrintExcel").addEventListener("click", () => {
+  window.print();
+});
 
 // Event bindings
 document.getElementById("btnUpload").addEventListener("click", () => {

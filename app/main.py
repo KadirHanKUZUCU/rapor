@@ -12,12 +12,14 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.excel_engine import build_filled_excel, parse_workbook
+from app.rakip_sync import sync_rakip_analiz
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 DEFAULT_EXCEL = BASE_DIR / "2026 YILLIK YOLCU.xlsx"
+DEFAULT_RAPOR_ANALIZI = BASE_DIR / "2026 YILLIK RAPOR ANALİZİ.xlsx"
 
-app = FastAPI(title="Tilos Travel • Rapor AI", version="1.0.0")
+app = FastAPI(title="Tilos Travel • Rapor AI", version="1.1.0")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 # Aktif çalışma kitabı durumu (yeni dosya yüklendiğinde güncellenir)
@@ -90,6 +92,49 @@ def export_excel() -> StreamingResponse:
 
     stem = Path(filename).stem
     out_name = f"{stem}_TABLO_DOLDURULMUS.xlsx"
+    encoded = quote(out_name)
+    return StreamingResponse(
+        io.BytesIO(out_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{encoded}"},
+    )
+
+
+@app.get("/api/rakip-analiz")
+def get_rakip_analiz_preview() -> JSONResponse:
+    """'2026 YILLIK RAPOR ANALİZİ.xlsx' -> 'Rakip Analiz' sekmesinin güncellenmiş Excel çıktısı verisi."""
+    if not DEFAULT_RAPOR_ANALIZI.exists():
+        raise HTTPException(status_code=404, detail="2026 YILLIK RAPOR ANALİZİ.xlsx dosyası bulunamadı.")
+    source, source_name = _get_active_source()
+    try:
+        _bytes, preview = sync_rakip_analiz(
+            source,
+            DEFAULT_RAPOR_ANALIZI,
+            source_name=source_name,
+            target_name=DEFAULT_RAPOR_ANALIZI.name,
+        )
+        return JSONResponse(content=preview)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Rakip Analiz senkronizasyon hatası: {exc}") from exc
+
+
+@app.get("/api/export-rapor-analizi")
+def export_rapor_analizi() -> StreamingResponse:
+    """Rakip Analiz sekmesi yeni verilerle güncellenmiş, diğer 7 sekmesi korunmuş Excel dosyasını indirir."""
+    if not DEFAULT_RAPOR_ANALIZI.exists():
+        raise HTTPException(status_code=404, detail="2026 YILLIK RAPOR ANALİZİ.xlsx dosyası bulunamadı.")
+    source, source_name = _get_active_source()
+    try:
+        out_bytes, _preview = sync_rakip_analiz(
+            source,
+            DEFAULT_RAPOR_ANALIZI,
+            source_name=source_name,
+            target_name=DEFAULT_RAPOR_ANALIZI.name,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Rapor Analizi oluşturma hatası: {exc}") from exc
+
+    out_name = "2026 YILLIK RAPOR ANALİZİ_GUNCEL.xlsx"
     encoded = quote(out_name)
     return StreamingResponse(
         io.BytesIO(out_bytes),

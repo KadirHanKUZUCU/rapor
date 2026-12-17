@@ -695,11 +695,405 @@ html, body {
 /* Responsive */
 @media (max-width: 1180px) {
   .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .two-col-wide, .two-col, .route-cards-grid { grid-template-columns: 1fr; }
+  .two-col-wide, .two-col, .route-cards-grid, .xl-blocks-row, .xl-two-col { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 680px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .doughnut-layout { grid-template-columns: 1fr; }
   .topbar-inner, .container { padding-left: 14px; padding-right: 14px; }
+}
+
+/* ================================================================ */
+/* MAIN TABS & EXCEL OUTPUT VIEW (Rakip Analiz Birebir Excel)       */
+/* ================================================================ */
+.main-tabs {
+  display: inline-flex;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.main-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 8px 15px;
+  border-radius: 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.16s ease;
+}
+
+.main-tab:hover { color: var(--text); }
+
+.main-tab.active {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(37, 99, 235, 0.25));
+  color: #e0f2fe;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+.btn-success {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff;
+  box-shadow: 0 8px 22px -6px rgba(16, 185, 129, 0.55);
+}
+
+.btn-success:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px -6px rgba(16, 185, 129, 0.72);
+}
+
+/* Sync Banner */
+.sync-banner {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.sync-stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.sync-stat.highlight {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.09);
+}
+
+.sync-stat-lbl {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+
+.sync-stat-val {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.sync-stat-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.delta-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  margin-left: 6px;
+}
+
+/* Excel Sheet Paper (Crisp Spreadsheet Aesthetic) */
+.excel-sheet-paper {
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.excel-chrome-bar {
+  background: #f1f5f9;
+  border-bottom: 1px solid #cbd5e1;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.excel-sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.xl-sheet-tab {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px 6px 0 0;
+  background: #e2e8f0;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  border-bottom: none;
+}
+
+.xl-sheet-tab.active {
+  background: #ffffff;
+  color: #1f4e78;
+  font-weight: 800;
+  border-top: 2px solid #10b981;
+  box-shadow: 0 2px 0 #ffffff;
+}
+
+.excel-chrome-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.excel-chrome-tools .btn-ghost {
+  background: #ffffff;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+.excel-chrome-tools .btn-ghost:hover {
+  background: #e2e8f0;
+}
+
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.xl-title-bar {
+  background: #1f4e78;
+  color: #ffffff;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 13px 20px;
+  border-bottom: 3px solid #0ea5e9;
+}
+
+.xl-section {
+  padding: 16px 20px;
+}
+
+.xl-blocks-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.xl-blocks-row.single {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 440px;
+  margin-bottom: 0;
+}
+
+.xl-block-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.xl-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.xl-scroll-tall {
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.xl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.81rem;
+  color: #0f172a;
+}
+
+.xl-table th {
+  background: #d9e1f2;
+  color: #1f4e78;
+  font-weight: 700;
+  padding: 7px 9px;
+  border: 1px solid #bfc9d9;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.xl-table th.xl-route-col {
+  background: #1f4e78;
+  color: #ffffff;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  min-width: 132px;
+}
+
+.xl-table th.left, .xl-table td.left { text-align: left; }
+.xl-table th.center, .xl-table td.center { text-align: center; }
+
+.xl-table td {
+  padding: 6px 9px;
+  border: 1px solid #dbe2ec;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.xl-table tr.xl-total td {
+  background: #e2efda;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.xl-table tr.xl-tilos td {
+  background: #e8f4fd;
+  font-weight: 700;
+}
+
+.xl-table td.xl-changed {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1.5px #16a34a;
+}
+
+.xl-cell-delta {
+  display: block;
+  font-size: 0.66rem;
+  color: #15803d;
+  font-weight: 700;
+}
+
+.xl-disclaimer {
+  margin: 0 20px;
+  padding: 10px 14px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid #d97706;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: #78350f;
+  line-height: 1.45;
+}
+
+.xl-band-header {
+  background: #1f4e78;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 6px 6px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.xl-band-badge {
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.25);
+  color: #a7f3d0;
+  border: 1px solid rgba(16, 185, 129, 0.5);
+}
+
+.xl-daily-group {
+  margin-bottom: 12px;
+}
+
+.xl-daily-group:last-child { margin-bottom: 0; }
+
+.xl-table.xl-compact th,
+.xl-table.xl-compact td {
+  padding: 5px 7px;
+  font-size: 0.75rem;
+}
+
+.xl-sticky-left {
+  position: sticky;
+  left: 0;
+  background: inherit;
+  z-index: 2;
+}
+
+.xl-sticky-right {
+  position: sticky;
+  right: 0;
+  background: #f1f5f9;
+  font-weight: 800;
+  z-index: 2;
+}
+
+.xl-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 18px;
+}
+
+.xl-diff-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  font-size: 0.8rem;
+  color: #14532d;
+}
+
+.xl-diff-card h4 {
+  font-size: 0.82rem;
+  margin-bottom: 6px;
+  color: #166534;
+}
+
+.xl-diff-card ul {
+  margin-left: 16px;
+  line-height: 1.55;
+}
+
+.xl-search {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.78rem;
+  min-width: 220px;
+  outline: none;
+}
+
+.xl-search::placeholder { color: rgba(255, 255, 255, 0.7); }
+
+@media (max-width: 1180px) {
+  .sync-banner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media print {
+  .topbar, .sync-banner, .excel-chrome-bar, .footer, .xl-search-wrap { display: none !important; }
+  body { background: #fff !important; }
+  .container { padding: 0 !important; max-width: 100% !important; }
+  .excel-sheet-paper { box-shadow: none !important; border: none !important; }
 }
