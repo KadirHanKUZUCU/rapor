@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tilos Travel • Rapor AI Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Sürükle-bırak overlay -->
+  <div id="dropOverlay" class="drop-overlay hidden">
+    <div class="drop-box">
+      <div class="drop-icon">📊</div>
+      <h2>Excel Dosyasını Bırak</h2>
+      <p>Python motoru 12 aylık veriyi anında analiz edip tüm grafikleri güncelleyecek.</p>
+    </div>
+  </div>
+
+  <!-- Üst Navigasyon -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M3 17C5.5 14.5 8 14.5 10.5 17C13 19.5 15.5 19.5 18 17C19.5 15.5 20.5 15.2 21 15.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M4 12L12 4L20 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 4V14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Tilos Travel <span class="badge-ai">Rapor AI</span></div>
+          <div class="brand-sub" id="activeFileBadge">Yükleniyor...</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <input type="file" id="excelInput" accept=".xlsx,.xlsm" hidden />
+        <button class="btn btn-ghost" id="btnUpload" title="Yeni Excel (.xlsx) dosyası yükle">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span>Excel Yükle</span>
+        </button>
+        <a class="btn btn-primary" id="btnExport" href="/api/export-excel" download>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>TABLO Doldurulmuş Excel İndir</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Toast bildirim -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Hat Filtre Çubuğu -->
+    <section class="filter-bar">
+      <div class="filter-label">Hat Filtresi:</div>
+      <div class="route-pills" id="routePills"></div>
+      <div class="filter-hint" id="filterStatus">12 Aylık Toplam Görünüm</div>
+    </section>
+
+    <!-- KPI Kartları -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- Grafik Satırı 1 -->
+    <section class="charts-grid two-col-wide">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="trendTitle">12 Aylık Sezon & Rekabet Trendi</h2>
+            <p class="card-subtitle" id="trendSubtitle">Tilos Travel vs Rakipler aylık yolcu seyri</p>
+          </div>
+          <div class="segmented" id="trendModeSwitch">
+            <button class="seg-btn active" data-mode="line">Alan</button>
+            <button class="seg-btn" data-mode="bar">Çubuk</button>
+          </div>
+        </div>
+        <div class="chart-wrap tall">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="shareTitle">Firma Pazar Payı</h2>
+            <p class="card-subtitle" id="shareSubtitle">Toplam yolcu içindeki firma dağılımı</p>
+          </div>
+        </div>
+        <div class="doughnut-layout">
+          <div class="chart-wrap doughnut-box">
+            <canvas id="shareChart"></canvas>
+            <div class="doughnut-center" id="doughnutCenter">
+              <div class="dc-val">-</div>
+              <div class="dc-lbl">Tilos Payı</div>
+            </div>
+          </div>
+          <div class="custom-legend" id="shareLegend"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Grafik Satırı 2 -->
+    <section class="charts-grid two-col">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Hat Bazında Tilos vs Rakipler</h2>
+            <p class="card-subtitle">5 hattın 12 aylık toplam hacim ve pazar payı karşılaştırması</p>
+          </div>
+        </div>
+        <div class="chart-wrap med">
+          <canvas id="routeCompareChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Aylık Hat Yoğunluk Dağılımı</h2>
+            <p class="card-subtitle">Her ayda hangi hat toplam yolcuyu taşıyor?</p>
+          </div>
+        </div>
+        <div class="chart-wrap med">
+          <canvas id="stackedRouteChart"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- TABLO Önizleme: 5 Hat Özet Blokları (İstenilen Hat Bazında Firma Kırılımı) -->
+    <section class="section-block">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Hat Bazında 12 Aylık Özet Tabloları (TABLO Sayfası)</h2>
+          <p class="section-desc">Fethiye–Rodos, Kuşadası–Samos, Bodrum–Kos, Çeşme–Sakız ve Bodrum–Leros hatlarının firma bazlı Gidiş / Geliş / Toplam verileri</p>
+        </div>
+      </div>
+      <div class="route-cards-grid" id="routeTablesGrid"></div>
+    </section>
+
+    <!-- 12 Aylık × Hat Özet Matrisi -->
+    <section class="section-block">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">12 Aylık × Hat Yolcu Matrisi</h2>
+            <p class="card-subtitle">Ay bazında tüm hatların toplamı, Tilos hacmi ve pazar payı</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btnCopyMatrix">
+            📋 Excel'e Kopyala
+          </button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="monthlyMatrixTable"></table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Firma Genel Tablosu & Otomatik Denetim Notları -->
+    <section class="charts-grid two-col-wide">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Tüm Hatlar • Firma Bazında Yıllık Toplam</h2>
+            <p class="card-subtitle">12 ay sonunda operatörlerin genel Gidiş / Geliş / Toplam sıralaması</p>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="firmsOverallTable"></table>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Python Veri Denetimi & Notlar</h2>
+            <p class="card-subtitle">Otomatik çapraz kontrol ve sayfa yapısı bulguları</p>
+          </div>
+          <span class="audit-count" id="auditCount">0</span>
+        </div>
+        <div class="audit-list" id="auditList"></div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Tilos Travel • Rapor AI (Python FastAPI + OpenPyXL + Chart.js)</span>
+    <span>Sürükle-bırak ile yeni Excel dosyası analiz edebilirsiniz</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
